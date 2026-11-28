@@ -1,2 +1,50 @@
-# roost
-Self-hosted multi-agent workspace for research, files and scheduling, with durable workflows and isolated Docker tool execution.
+# Roost · 常驻多 Agent 个人助理
+
+Roost 是一个可在手机和电脑浏览器使用的个人助理群。你可以请调研助手查资料、让文件助手整理成表格，再由管家汇总。各角色在服务器上执行任务，关闭页面后可以继续，重新打开群聊即可查看进度、工具回执和交付文件。
+
+## 本机启动
+
+准备 Node.js 22 和支持 Linux 容器的 Docker Desktop。在 Windows 启动 Docker Desktop 后，在仓库根目录打开 PowerShell 并运行：
+
+```powershell
+.\start.ps1
+```
+
+打开 [本机 Roost](http://127.0.0.1:3100)，使用首次启动写入 `.data/ACCESS.txt` 的口令登录。在设置页配置自己的模型接口、模型名称和 API Key；所选模型需支持 JSON Schema 结构化输出。实际模型调用由你配置的服务计费。
+
+使用 `.\stop.ps1` 停止服务，再次运行 `.\start.ps1` 可以恢复。Docker 数据卷保存任务、审批、记忆及各角色的文件。部署后，手机和电脑可以通过同一个 HTTPS 入口访问。
+
+## 功能
+
+- **群聊协作。** 支持通过 `@名称` 指派任务，并邀请自定义角色入群。任务交接时校验群成员、交付摘要和文件引用，子任务结束后向发起角色返回结果。
+- **工具执行。** 角色按需启动独立 Docker 容器，通过 Shell、文件和 Chromium 工具执行任务。删除、脚本、网页写操作和外部 MCP 调用可以请求一次、会话级或可撤销的长期授权。[执行环境](sandbox/README.md)
+- **记忆与技能。** 按日期记录任务事件，通过向量索引检索带来源的语义事实。成功任务中可复用的数据处理步骤可以生成 Skill，经过独立样本实跑验证后供后续任务使用。[自动技能](docs/automatic-skills.zh-CN.md)
+- **后台任务。** Inngest 驱动持久化步骤和重试。结果不明的写操作会暂停核对，避免重复执行。群内任务卡展示操作和交接记录。
+
+项目使用 TypeScript、Next.js、React、Vercel AI SDK、PostgreSQL、pgvector、Redis、Docker、MCP 和 Inngest。
+
+## 评测
+
+2026-11-26 使用真实模型运行了 70 个用例，其中 68 个通过。54 项业务任务有 52 项完成；另有 16 项检查审批、拒绝或故障恢复等行为。业务任务、工具调用及助手交接分别计数。
+
+| 指标 | 本轮结果 |
+| --- | --- |
+| 业务任务完成率 | 52/54（96.3%） |
+| 工具调用成功率 | 100/107（93.5%） |
+| 助手交接正确率 | 10/10（100%） |
+| 新增业务任务首次运行完成率 | 18/20（90%） |
+
+两项未完成的任务分别要求从官网核对英国两地的夏季银行假日，以及根据两座景点的步行距离作选择。助手打开了官方来源，但未提取全部必要信息。以上数字来自这一轮运行。[基础用例](evals/golden.json) · [文件任务](evals/practical-files.json) · [调研与协作用例](evals/practical-research.json)
+
+在运行中的应用里进入「评测」可发起真实模型评测并查看逐题结果。若在开发环境运行工程检查，可以使用：
+
+```powershell
+npm ci
+npm run build
+npm run typecheck
+npm test
+```
+
+## 许可
+
+Roost 按 GNU 通用公共许可证第 3 版或任何后续版本（GPL-3.0-or-later）发布。第三方依赖各自遵循其许可证。[完整许可证](LICENSE)

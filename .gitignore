@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env
+.env.*
+*.env
+.data/
+coverage/
+*.tsbuildinfo
+evals/results/
+*.pem
+*.key
+*.p12
+ACCESS.txt
+*.log

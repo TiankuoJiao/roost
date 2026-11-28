@@ -1,0 +1,54 @@
+{
+  "name": "roost",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1 --port 3100",
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0 --port 3100",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "worker": "tsx scripts/worker.ts",
+    "eval": "tsx scripts/eval.ts",
+    "db:migrate": "tsx scripts/migrate.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "4.0.114",
+    "@ai-sdk/openai-compatible": "3.0.90",
+    "@electric-sql/pglite": "0.5.16",
+    "@electric-sql/pglite-pgvector": "0.0.17",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ai": "7.0.169",
+    "dockerode": "5.0.1",
+    "inngest": "4.26.2",
+    "ioredis": "6.0.0",
+    "lucide-react": "1.72.0",
+    "next": "16.4.6",
+    "pg": "8.23.1",
+    "playwright": "1.65.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7",
+    "tsx": "4.23.15"
+  },
+  "devDependencies": {
+    "@types/dockerode": "4.0.2",
+    "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  },
+  "overrides": {
+    "inngest": {
+      "zod": "4.6.7"
+    },
+    "gaxios": {
+      "rimraf": "6.1.4"
+    },
+    "@opentelemetry/api": "1.9.1"
+  }
+}

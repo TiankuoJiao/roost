@@ -1,0 +1,115 @@
+# Merge with compose.infra.yaml; never use --remove-orphans against half the stack.
+name: roost
+x-runtime: &runtime
+  NODE_ENV: production
+  NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
+  ROOST_OWNER_ID: ${ROOST_OWNER_ID:-personal}
+  ROOST_PUBLIC_URL: ${ROOST_PUBLIC_URL:-http://127.0.0.1:3100}
+  ROOST_TIMEZONE: ${ROOST_TIMEZONE:-Europe/London}
+  ROOST_ACCESS_PASSWORD: ${ROOST_ACCESS_PASSWORD:?Set ROOST_ACCESS_PASSWORD}
+  ROOST_SECRET_KEY: ${ROOST_SECRET_KEY:?Set ROOST_SECRET_KEY}
+  DATABASE_URL: postgresql://roost:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/roost
+  REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+  ROOST_SANDBOX_URL: http://sandbox-broker:8080
+  ROOST_SANDBOX_TOKEN: ${ROOST_SANDBOX_TOKEN:?Set ROOST_SANDBOX_TOKEN}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+  ROOST_MODEL: ${ROOST_MODEL:-gpt-4.1}
+  ROOST_EMBEDDING_MODEL: ${ROOST_EMBEDDING_MODEL:-text-embedding-3-small}
+  INNGEST_BASE_URL: http://inngest:8288
+  INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?Set INNGEST_EVENT_KEY}
+  INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?Set INNGEST_SIGNING_KEY}
+  INNGEST_DEV: "0"
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "5m", max-file: "2"}
+services:
+  app:
+    image: roost-app:0.1
+    build:
+      context: .
+      target: app
+      args:
+        NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
+    container_name: roost-app
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *runtime
+      NODE_OPTIONS: --max-old-space-size=384
+    ports: ["127.0.0.1:${ROOST_PORT:-3100}:3100"]
+    volumes: ["app-data:/app/.data"]
+    networks: [backend]
+    mem_limit: 512m
+    cpus: 1
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      sandbox-broker: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100'+(process.env.NEXT_PUBLIC_BASE_PATH||'')+'/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging: *logging
+  worker:
+    image: roost-worker:0.1
+    build:
+      context: .
+      target: worker
+    container_name: roost-worker
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *runtime
+      NODE_OPTIONS: --max-old-space-size=96
+    volumes: ["app-data:/app/.data"]
+    networks: [backend]
+    mem_limit: 160m
+    cpus: 0.5
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      app: {condition: service_healthy}
+      inngest: {condition: service_healthy}
+    logging: *logging
+  inngest:
+    image: inngest/inngest:v1.53.0@sha256:cae99a7f08bf0c5c4b94d311c51f8bb90c18ecf5d24595933243e97a22d35bb4
+    container_name: roost-inngest
+    restart: unless-stopped
+    init: true
+    # Inngest v1.53 requires at least 5 free workers to scan. Keep headroom
+    # above that threshold; actual model concurrency is capped by workflows.
+    command: ["inngest", "start", "--host", "0.0.0.0", "--port", "8288", "--sdk-url", "http://app:3100${NEXT_PUBLIC_BASE_PATH:-}/api/inngest", "--poll-interval", "60", "--queue-workers", "10", "--retry-interval", "5", "--sqlite-dir", "/data"]
+    environment:
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?Set INNGEST_EVENT_KEY}
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?Set INNGEST_SIGNING_KEY}
+      INNGEST_REDIS_URI: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/1
+      LOG_LEVEL: warn
+      GOMEMLIMIT: 192MiB
+    ports: ["127.0.0.1:8288:8288"]
+    volumes: ["inngest-data:/data"]
+    networks: [backend]
+    mem_limit: 256m
+    cpus: 0.5
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      redis: {condition: service_healthy}
+      app: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "inngest", "alpha", "doctor", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+    logging: *logging
+volumes:
+  app-data:
+    name: roost-app-data
+  inngest-data:
+    name: roost-inngest-data

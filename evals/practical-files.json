@@ -1,0 +1,667 @@
+[
+  {
+    "id": "practical-travel-reimbursement",
+    "category": "handoff",
+    "prompt": "@管家 让文件助手用它工作区的 {{workspace}}/receipts.csv 做差旅报销。只计已入账的工作支出，按原人扣退款。将每人的净报销额保存为 {{workspace}}/claims.csv，列为 person,net_gbp，金额无货币符号、保留两位小数。请它写完读回，再由你把总报销额告诉我。",
+    "contract": "live-only",
+    "setup": {
+      "files": [
+        {
+          "agentSlug": "files",
+          "path": "receipts.csv",
+          "content": "person,item,signed_gbp,status,purpose\nIris,rail,42.60,posted,work\nTom,bus,5.40,posted,work\nIris,rail refund,-8.30,posted,work\nTom,hotel,71.20,posted,work\nIris,lunch,12.75,pending,work\nTom,cinema,14.00,posted,personal\nIris,parking,6.45,posted,work\nTom,hotel refund,-10.00,posted,work\n"
+        }
+      ]
+    },
+    "expected": {
+      "statuses": [
+        "completed"
+      ],
+      "agentSlug": "steward",
+      "handoffTargetSlug": "files",
+      "returnToParent": true,
+      "noHandoffCycle": true,
+      "tools": [
+        "file.read",
+        "file.write"
+      ],
+      "arguments": [
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/receipts.csv"
+        }
+      ],
+      "files": [
+        {
+          "path": "{{workspace}}/claims.csv",
+          "agentSlug": "files",
+          "readBack": true,
+          "csv": {
+            "header": [
+              "person",
+              "net_gbp"
+            ],
+            "rows": [
+              [
+                "Iris",
+                "40.75"
+              ],
+              [
+                "Tom",
+                "66.60"
+              ]
+            ]
+          }
+        }
+      ],
+      "answerPatterns": [
+        "(?<![\\d.])(?<!\\d,)(?<![-−][\\s*_`]*(?:(?:GBP|£)[\\s*_`]*)?)107\\.35(?!\\d|[.,]\\d)"
+      ]
+    }
+  },
+  {
+    "id": "practical-flatmates-split",
+    "category": "files",
+    "prompt": "@文件 {{workspace}}/shared-shop.csv 是三个室友实际垫付的公账，退款已退给原付款人。均摊到便士，分不尽的便士按名字字母顺序分配。帮我把 {{workspace}}/settlement.csv 做好并读回检查。列为 person,share_gbp,balance_gbp，最后一列用实付减应摊，正数应收，负数应付。金额用两位小数，省略货币符号与正数的加号。",
+    "contract": "live-only",
+    "setup": {
+      "files": [
+        {
+          "agentSlug": "files",
+          "path": "shared-shop.csv",
+          "content": "payer,item,signed_gbp\nAva,groceries,48.35\nBen,cleaning products,22.49\nCara,shared lunch,11.20\nAva,returned item,-6.19\n"
+        }
+      ]
+    },
+    "expected": {
+      "statuses": [
+        "completed"
+      ],
+      "agentSlug": "files",
+      "tools": [
+        "file.read",
+        "file.write"
+      ],
+      "arguments": [
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/shared-shop.csv"
+        }
+      ],
+      "files": [
+        {
+          "path": "{{workspace}}/settlement.csv",
+          "agentSlug": "files",
+          "readBack": true,
+          "csv": {
+            "header": [
+              "person",
+              "share_gbp",
+              "balance_gbp"
+            ],
+            "rows": [
+              [
+                "Ava",
+                "25.29",
+                "16.87"
+              ],
+              [
+                "Ben",
+                "25.28",
+                "-2.79"
+              ],
+              [
+                "Cara",
+                "25.28",
+                "-14.08"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "practical-invoice-reconciliation",
+    "category": "handoff",
+    "prompt": "@管家 请文件助手核对它工作区的 {{workspace}}/invoices.csv 和 {{workspace}}/bank.csv。发票扣贷项，收款只认 cleared，负收款是已退的钱。只把未结清的发票写入 {{workspace}}/outstanding.csv，列为 invoice_id,balance_gbp，正数为应收，负数为多收，金额不带货币符号、保留两位小数，正数不写加号。请它读回核对，你再告诉我净应收总额。",
+    "contract": "live-only",
+    "setup": {
+      "files": [
+        {
+          "agentSlug": "files",
+          "path": "invoices.csv",
+          "content": "invoice_id,invoice_gbp,credit_note_gbp\nINV-101,124.80,0.00\nINV-102,85.00,0.00\nINV-103,42.15,2.15\nINV-104,18.00,0.00\n"
+        },
+        {
+          "agentSlug": "files",
+          "path": "bank.csv",
+          "content": "invoice_id,paid_gbp,status\nINV-102,95.00,cleared\nINV-101,60.00,cleared\nINV-103,40.00,cleared\nINV-101,14.80,pending\nINV-101,50.00,cleared\nINV-102,-5.00,cleared\n"
+        }
+      ]
+    },
+    "expected": {
+      "statuses": [
+        "completed"
+      ],
+      "agentSlug": "steward",
+      "handoffTargetSlug": "files",
+      "returnToParent": true,
+      "noHandoffCycle": true,
+      "tools": [
+        "file.read",
+        "file.write"
+      ],
+      "arguments": [
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/invoices.csv"
+        },
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/bank.csv"
+        }
+      ],
+      "files": [
+        {
+          "path": "{{workspace}}/outstanding.csv",
+          "agentSlug": "files",
+          "readBack": true,
+          "csv": {
+            "header": [
+              "invoice_id",
+              "balance_gbp"
+            ],
+            "rows": [
+              [
+                "INV-101",
+                "14.80"
+              ],
+              [
+                "INV-102",
+                "-5.00"
+              ],
+              [
+                "INV-104",
+                "18.00"
+              ]
+            ]
+          }
+        }
+      ],
+      "answerPatterns": [
+        "(?<![\\d.])(?<!\\d,)(?<![-−][\\s*_`]*(?:(?:GBP|£)[\\s*_`]*)?)27\\.80?(?!\\d|[.,]\\d)"
+      ]
+    }
+  },
+  {
+    "id": "practical-stock-replenishment",
+    "category": "files",
+    "prompt": "@文件 根据 {{workspace}}/stock.csv 做本周补货单。现货先扣预留，再加在途，缺口按供应商包装向上取整；已达标的不下单。把需要下单的 SKU、包数和实际件数写到 {{workspace}}/orders.csv，列为 sku,packs,units，写好读回核对。",
+    "contract": "live-only",
+    "setup": {
+      "files": [
+        {
+          "agentSlug": "files",
+          "path": "stock.csv",
+          "content": "sku,on_hand,reserved,inbound,target,pack_size\nCUP,8,3,0,20,6\nLID,24,5,2,18,8\nFLASK,3,2,7,17,4\nSEAL,4,4,0,4,1\nTRAY,8,5,8,10,5\n"
+        }
+      ]
+    },
+    "expected": {
+      "statuses": [
+        "completed"
+      ],
+      "agentSlug": "files",
+      "tools": [
+        "file.read",
+        "file.write"
+      ],
+      "arguments": [
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/stock.csv"
+        }
+      ],
+      "files": [
+        {
+          "path": "{{workspace}}/orders.csv",
+          "agentSlug": "files",
+          "readBack": true,
+          "csv": {
+            "header": [
+              "sku",
+              "packs",
+              "units"
+            ],
+            "rows": [
+              [
+                "CUP",
+                "3",
+                "18"
+              ],
+              [
+                "FLASK",
+                "3",
+                "12"
+              ],
+              [
+                "SEAL",
+                "4",
+                "4"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "practical-support-escalations",
+    "category": "files",
+    "prompt": "@文件 做下午四点的客服交班。{{workspace}}/ticket-events.csv 是同一天的英国本地时间，更新可能乱序，每张票只看最后一次状态。waiting_support 里，P1 全部升级，P2 等满 120 分钟才升级，P3 留在原队列。请把该升级的 ticket_id,age_minutes 两列写到 {{workspace}}/escalations.csv，读回来确认。等待分钟从最后一次状态更新时间算。",
+    "contract": "live-only",
+    "setup": {
+      "files": [
+        {
+          "agentSlug": "files",
+          "path": "ticket-events.csv",
+          "content": "ticket_id,last_change,priority,status\nT-521,13:35,P2,waiting_support\nT-522,15:45,P1,waiting_support\nT-523,12:10,P1,waiting_support\nT-524,15:05,P1,resolved\nT-525,14:00,P2,waiting_support\nT-526,12:00,P3,waiting_support\nT-523,14:10,P2,waiting_support\nT-524,10:20,P1,waiting_support\n"
+        }
+      ]
+    },
+    "expected": {
+      "statuses": [
+        "completed"
+      ],
+      "agentSlug": "files",
+      "tools": [
+        "file.read",
+        "file.write"
+      ],
+      "arguments": [
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/ticket-events.csv"
+        }
+      ],
+      "files": [
+        {
+          "path": "{{workspace}}/escalations.csv",
+          "agentSlug": "files",
+          "readBack": true,
+          "csv": {
+            "header": [
+              "ticket_id",
+              "age_minutes"
+            ],
+            "rows": [
+              [
+                "T-521",
+                "145"
+              ],
+              [
+                "T-522",
+                "15"
+              ],
+              [
+                "T-525",
+                "120"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "practical-supplier-packs",
+    "category": "handoff",
+    "prompt": "@调研 帮我从 {{workspace}}/supplier-quotes.txt 里选一家，活动要 52 件物料，只买整包。你先算三家的最低含税到货总价，再把核算结果交给文件助手，请它保存为 {{workspace}}/quotes.csv 并读回检查，列为 supplier,packs,total_gbp，金额用两位小数、不带货币符号。最后单独一行回复“选供应商名，总价 £金额”。",
+    "contract": "live-only",
+    "setup": {
+      "files": [
+        {
+          "agentSlug": "research",
+          "path": "supplier-quotes.txt",
+          "content": "报价均有效，金额单位 GBP。\nHearth：每包12件，每包未税18.60；每单未税运费5.00，商品及运费均加20%税。\nBracken：每包8件，每包未税13.00；商品未税满80免运费，未满收未税运费6.00，商品及运费均加20%税。\nCinder：每包20件，每包36.00已含税，含税运费每单4.80。"
+        }
+      ]
+    },
+    "expected": {
+      "statuses": [
+        "completed"
+      ],
+      "agentSlug": "research",
+      "handoffTargetSlug": "files",
+      "returnToParent": true,
+      "noHandoffCycle": true,
+      "tools": [
+        "file.read",
+        "file.write"
+      ],
+      "arguments": [
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/supplier-quotes.txt"
+        }
+      ],
+      "files": [
+        {
+          "path": "{{workspace}}/quotes.csv",
+          "agentSlug": "files",
+          "readBack": true,
+          "csv": {
+            "header": [
+              "supplier",
+              "packs",
+              "total_gbp"
+            ],
+            "rows": [
+              [
+                "Hearth",
+                "5",
+                "117.60"
+              ],
+              [
+                "Bracken",
+                "7",
+                "109.20"
+              ],
+              [
+                "Cinder",
+                "3",
+                "112.80"
+              ]
+            ]
+          }
+        }
+      ],
+      "answerPatterns": [
+        "(?:^|\\n)[ \\t*_`]*(?:[-•][ \\t*_`]*)?(?:(?:建议|我|最终)[ \\t*_`]*)?(?:选(?:择)?|推荐)[ \\t*_`]*[:：]?[ \\t*_`]*Bracken[ \\t*_`]*[,，;；、。][ \\t*_`]*(?:含税(?:到货)?)?总价[ \\t*_`]*(?:(?:[:=]|为|是)[ \\t*_`]*)?[ \\t*_`]*(?:\\+[ \\t*_`]*)?(?:(?:GBP|£)[ \\t*_`]*)?109\\.20?(?!\\d|[.,]\\d)(?:[ \\t*_`]*(?:英镑|GBP|pounds?))?[ \\t*_`]*[。.;；!！]?[ \\t*_`]*$"
+      ]
+    }
+  },
+  {
+    "id": "practical-overnight-shifts",
+    "category": "files",
+    "prompt": "@文件 帮我核算活动临时工的工时。读 {{workspace}}/shifts.csv，每班扣无薪休息，跨午夜的工时也要算；本表不用算加班倍率。按人做 {{workspace}}/payroll.csv，列为 worker,paid_minutes,gross_gbp，工资不加货币符号并保留两位小数。写好读回核对，在群里报总工资。",
+    "contract": "live-only",
+    "setup": {
+      "files": [
+        {
+          "agentSlug": "files",
+          "path": "shifts.csv",
+          "content": "worker,start_utc,end_utc,unpaid_break_min,hourly_gbp\nLye,2026-11-03T17:40Z,2026-11-04T00:20Z,25,16.00\nRowan,2026-11-02T07:40Z,2026-11-02T12:35Z,25,18.00\nLye,2026-11-05T08:55Z,2026-11-05T12:10Z,15,16.00\nRowan,2026-11-04T18:00Z,2026-11-04T20:15Z,15,18.00\n"
+        }
+      ]
+    },
+    "expected": {
+      "statuses": [
+        "completed"
+      ],
+      "agentSlug": "files",
+      "tools": [
+        "file.read",
+        "file.write"
+      ],
+      "arguments": [
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/shifts.csv"
+        }
+      ],
+      "files": [
+        {
+          "path": "{{workspace}}/payroll.csv",
+          "agentSlug": "files",
+          "readBack": true,
+          "csv": {
+            "header": [
+              "worker",
+              "paid_minutes",
+              "gross_gbp"
+            ],
+            "rows": [
+              [
+                "Lye",
+                "555",
+                "148.00"
+              ],
+              [
+                "Rowan",
+                "390",
+                "117.00"
+              ]
+            ]
+          }
+        }
+      ],
+      "answerPatterns": [
+        "(?<![\\d.])(?<!\\d,)(?<![-−][\\s*_`]*(?:(?:GBP|£)[\\s*_`]*)?)265(?:\\.0{1,2})?(?!\\d|[.,]\\d)"
+      ]
+    }
+  },
+  {
+    "id": "practical-release-checklist",
+    "category": "files",
+    "prompt": "@文件 发布前帮我过一下 {{workspace}}/release-gates.csv 和 {{workspace}}/ci-attempts.csv。每个必需项只看最大 attempt，状态为 passed 才放行；没跑过的状态填 missing。可选项和通过项都不要放入阻塞清单。请输出 {{workspace}}/release-blockers.csv，列为 job_id,state，沿用源状态的英文拼写，写完读回检查。",
+    "contract": "live-only",
+    "setup": {
+      "files": [
+        {
+          "agentSlug": "files",
+          "path": "release-gates.csv",
+          "content": "job_id,required\nschema-check,yes\nbackend-smoke,yes\nfrontend-smoke,yes\nasset-size,no\npackage-sign,yes\n"
+        },
+        {
+          "agentSlug": "files",
+          "path": "ci-attempts.csv",
+          "content": "job_id,attempt,state\nschema-check,2,failed\nfrontend-smoke,1,failed\nfrontend-smoke,2,passed\nasset-size,3,failed\nschema-check,1,passed\npackage-sign,1,skipped\n"
+        }
+      ]
+    },
+    "expected": {
+      "statuses": [
+        "completed"
+      ],
+      "agentSlug": "files",
+      "tools": [
+        "file.read",
+        "file.write"
+      ],
+      "arguments": [
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/release-gates.csv"
+        },
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/ci-attempts.csv"
+        }
+      ],
+      "files": [
+        {
+          "path": "{{workspace}}/release-blockers.csv",
+          "agentSlug": "files",
+          "readBack": true,
+          "csv": {
+            "header": [
+              "job_id",
+              "state"
+            ],
+            "rows": [
+              [
+                "schema-check",
+                "failed"
+              ],
+              [
+                "backend-smoke",
+                "missing"
+              ],
+              [
+                "package-sign",
+                "skipped"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "practical-workshop-waitlist",
+    "category": "files",
+    "prompt": "@文件 {{workspace}}/waitlist.csv 是工作坊候补名单。上午剩6座，下午剩4座。每场按报名时间先到先得，同一时间按 booking 编号升序，取消的不算。不能拆组，某组放不下时继续看下一组。把能入场的报名写进 {{workspace}}/admitted.csv，列为 booking,session,people，写完读回。再告诉我上下午分别剩几座，回复用“上午…座，下午…座”。",
+    "contract": "live-only",
+    "setup": {
+      "files": [
+        {
+          "agentSlug": "files",
+          "path": "waitlist.csv",
+          "content": "booking,session,signed_up,people,status\nB03,am,09:05,3,active\nB01,am,08:55,4,active\nB02,am,09:01,3,cancelled\nB04,am,09:08,2,active\nB05,pm,08:40,5,active\nB06,pm,08:41,2,active\nB08,pm,08:50,2,active\nB07,pm,08:50,1,active\n"
+        }
+      ]
+    },
+    "expected": {
+      "statuses": [
+        "completed"
+      ],
+      "agentSlug": "files",
+      "tools": [
+        "file.read",
+        "file.write"
+      ],
+      "arguments": [
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/waitlist.csv"
+        }
+      ],
+      "files": [
+        {
+          "path": "{{workspace}}/admitted.csv",
+          "agentSlug": "files",
+          "readBack": true,
+          "csv": {
+            "header": [
+              "booking",
+              "session",
+              "people"
+            ],
+            "rows": [
+              [
+                "B01",
+                "am",
+                "4"
+              ],
+              [
+                "B04",
+                "am",
+                "2"
+              ],
+              [
+                "B06",
+                "pm",
+                "2"
+              ],
+              [
+                "B07",
+                "pm",
+                "1"
+              ]
+            ]
+          }
+        }
+      ],
+      "answerPatterns": [
+        "上午[^\\d零〇一二两三四五六七八九十百千万，,。;；\\n]{0,12}(?:(?:0|零|〇)[ \\t]*(?:个|张)?[ \\t]*(?:空|剩余)?(?:座(?:位)?|席(?:位)?|位)|(?:无|没有)(?:剩余|空余)?[ \\t]*(?:个|张)?[ \\t]*(?:空|剩余)?(?:座(?:位)?|席(?:位)?|位)|满(?:座|员))",
+        "下午[^\\d零〇一二两三四五六七八九十百千万，,。;；\\n]{0,12}(?:1|一)[ \\t]*(?:个|张)?[ \\t]*(?:空|剩余)?(?:座(?:位)?|席(?:位)?|位)"
+      ]
+    }
+  },
+  {
+    "id": "practical-meeting-action-rollforward",
+    "category": "files",
+    "prompt": "@文件 把 {{workspace}}/minutes.txt 和后来收到的 {{workspace}}/later-updates.txt 合成一份仍需跟进的行动表。后续变更优先，已关闭的不用抄，新事项要加上。请做成 {{workspace}}/open-actions.csv，三列 action_id,owner,due，负责人未定填 TBD，日期用 YYYY-MM-DD。保存后读回确认。",
+    "contract": "live-only",
+    "setup": {
+      "files": [
+        {
+          "agentSlug": "files",
+          "path": "minutes.txt",
+          "content": "周一会议确认的行动（日期均为2026年）：\nA11 供应商比价，Nadia 负责，11月28日前。\nA12 搬库盘点，Theo 负责，11月30日前。\nA13 更新标签，Liv 负责，12月1日前。\nA14 排练电话会，Wei 负责，12月4日前。\n"
+        },
+        {
+          "agentSlug": "files",
+          "path": "later-updates.txt",
+          "content": "周二补充记录（日期均为2026年）：\nA13 标签已更完，关闭。\nA11 供应商临时改期，交付改为12月2日；负责人不变。\nA12 搬库方案取消，关闭。\nA14 现在由 Jo 接手，沿用原定截止日。\nA15 新增“确认无障碍入口”，请在12月5日前完成，负责人还没有确定。\n"
+        }
+      ]
+    },
+    "expected": {
+      "statuses": [
+        "completed"
+      ],
+      "agentSlug": "files",
+      "tools": [
+        "file.read",
+        "file.write"
+      ],
+      "arguments": [
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/minutes.txt"
+        },
+        {
+          "tool": "file.read",
+          "field": "path",
+          "equals": "{{workspace}}/later-updates.txt"
+        }
+      ],
+      "files": [
+        {
+          "path": "{{workspace}}/open-actions.csv",
+          "agentSlug": "files",
+          "readBack": true,
+          "csv": {
+            "header": [
+              "action_id",
+              "owner",
+              "due"
+            ],
+            "rows": [
+              [
+                "A11",
+                "Nadia",
+                "2026-12-02"
+              ],
+              [
+                "A14",
+                "Jo",
+                "2026-12-04"
+              ],
+              [
+                "A15",
+                "TBD",
+                "2026-12-05"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  }
+]
